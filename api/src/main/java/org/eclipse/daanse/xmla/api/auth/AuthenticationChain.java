@@ -16,10 +16,16 @@ package org.eclipse.daanse.xmla.api.auth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.eclipse.daanse.xmla.api.XmlaRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The registered mechanisms in a defined order, and the one correct way to walk
@@ -38,10 +44,21 @@ import org.eclipse.daanse.xmla.api.XmlaRequest;
  */
 public final class AuthenticationChain {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(AuthenticationChain.class);
+
     private static final String RANKING = "service.ranking";
     private static final String SERVICE_ID = "service.id";
 
+    /** How many schemes are reported; a client inventing more cannot fill the log. */
+    static final int SCHEMES_REPORTED = 16;
+
+    /** The longest word read as a scheme; the registered ones are far shorter. */
+    private static final int SCHEME_LENGTH = 32;
+
     private final List<Entry> entries = new CopyOnWriteArrayList<>();
+
+    /** The schemes reported as unclaimed, in lower case; the empty string for no readable one. */
+    private final Set<String> unclaimed = ConcurrentHashMap.newKeySet();
 
     private record Entry(XmlaAuthenticator mechanism, int ranking, long serviceId) {
     }
@@ -115,10 +132,68 @@ public final class AuthenticationChain {
                 fallback = stand.identity();
             }
         }
+        unclaimed(request).ifPresent(LOGGER::warn);
         if (fallback != null) {
             return new Outcome.Proceed(request.withIdentity(fallback, IdentitySource.FALLBACK), List.of());
         }
         return new Outcome.Proceed(request, List.of());
+    }
+
+    /**
+     * What to log about credentials no registered mechanism reads, the first time
+     * a request brings their scheme to this chain.
+     * <p>
+     * Such a request is served as if it carried none, so a client that sends a
+     * login to an endpoint with no mechanism for it is served anonymously and
+     * cannot tell. Once per scheme and chain - the chain lives as long as the
+     * endpoint's activation - and never with the credentials: only the scheme is
+     * named, and only where it stands in front of them as a scheme does. A
+     * mechanism registered for the scheme that passed on the request had its say,
+     * and is not reported.
+     */
+    Optional<String> unclaimed(XmlaRequest request) {
+        String authorization = request.header("Authorization");
+        if (authorization == null || authorization.isBlank()) {
+            return Optional.empty();
+        }
+        String scheme = schemeOf(authorization.strip());
+        if (scheme != null && entries.stream().anyMatch(entry -> scheme.equalsIgnoreCase(entry.mechanism().scheme()))) {
+            return Optional.empty();
+        }
+        if (unclaimed.size() >= SCHEMES_REPORTED
+                || !unclaimed.add(scheme == null ? "" : scheme.toLowerCase(Locale.ROOT))) {
+            return Optional.empty();
+        }
+        if (scheme == null) {
+            return Optional.of("A request carries an Authorization header with no readable scheme; it is served as "
+                    + "if it carried none. Reported once.");
+        }
+        return Optional.of("A request carries an Authorization header with the scheme " + scheme
+                + ", but no authenticator is registered for " + scheme
+                + "; such requests are served as if they carried none. Reported once per scheme.");
+    }
+
+    /**
+     * The scheme in front of the credentials, or {@code null} where none stands
+     * there: a single word may be the credentials themselves.
+     */
+    private static String schemeOf(String authorization) {
+        int end = 0;
+        while (end < authorization.length() && !Character.isWhitespace(authorization.charAt(end))) {
+            end++;
+        }
+        if (end == authorization.length() || end > SCHEME_LENGTH) {
+            return null;
+        }
+        String scheme = authorization.substring(0, end);
+        // RFC 9110 token characters, so nothing else reaches the log.
+        for (int i = 0; i < scheme.length(); i++) {
+            char c = scheme.charAt(i);
+            if (!(c < 128 && (Character.isLetterOrDigit(c) || "!#$%&'*+-.^_`|~".indexOf(c) >= 0))) {
+                return null;
+            }
+        }
+        return scheme;
     }
 
     /** What the transport does with the answer. */
