@@ -280,6 +280,12 @@ public class EmfXmlaAdapter {
         if (!policy.allowsDiscover(requestType, !request.isAuthenticated())) {
             throw new AuthenticationRequiredException("the rowset " + requestType + " is not served anonymously");
         }
+        try {
+            checkContent(discover.getProperties());
+        } catch (org.eclipse.daanse.xmla.api.XmlaRefusedException refused) {
+            writeRefusal(target, refused);
+            return false;
+        }
         // Every restriction validated against the model's metadata before dispatch. The
         // per-rowset tables are normative ([MS-SSAS] 3.1.4.2.2.1.1), and a required
         // restriction omitted means the request fails.
@@ -333,6 +339,21 @@ public class EmfXmlaAdapter {
         return true;
     }
 
+    /** The values of Content, [MS-SSAS] 3.1.4.2.2.1.2.1, as Analysis Services takes them: in any case. */
+    private static final java.util.Set<String> CONTENT_VALUES = java.util.Set.of("none", "schema", "data",
+            "schemadata", "metadata");
+
+    /** Refuses a Content the property does not take, before any connector sees the request. */
+    static void checkContent(org.eclipse.daanse.xmla.model.xmla.Properties properties) {
+        if (properties == null || properties.getPropertyList() == null) {
+            return;
+        }
+        String content = properties.getPropertyList().getContent();
+        if (content != null && !CONTENT_VALUES.contains(content.toLowerCase(java.util.Locale.ROOT))) {
+            throw org.eclipse.daanse.xmla.api.XmlaRefusedException.invalidPropertyValue("Content", content);
+        }
+    }
+
     /** The value of AuthenticationMode when the transport demands a login. */
     private static final String AUTHENTICATED = "Authenticated";
 
@@ -375,6 +396,12 @@ public class EmfXmlaAdapter {
 
         if (!policy.allowsExecute(!request.isAuthenticated())) {
             throw new AuthenticationRequiredException("commands are not run anonymously");
+        }
+        try {
+            checkContent(execute.getProperties());
+        } catch (org.eclipse.daanse.xmla.api.XmlaRefusedException refused) {
+            writeRefusal(target, refused);
+            return false;
         }
 
         EObject result;

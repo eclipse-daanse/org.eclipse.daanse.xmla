@@ -232,7 +232,11 @@ public final class EmfXmlaClient {
      * @return the MDDataset a statement answers, the tabular RowSet a DMV query
      *         answers, or a {@code null} payload for the empty result every other
      *         command gives - with whatever {@code <Messages>} the server put in
-     *         band
+     *         band. An axis the server wrote normalised, as bit 0x01 of
+     *         DbpropMsmdOptimizeResponse asks, arrives as an msxmla
+     *         {@code NormTupleSet};
+     *         {@link org.eclipse.daanse.xmla.model.io.NormalisedAxes#withTuples}
+     *         gives it as Tuples.
      */
     public XmlaMessageCodec.ExecuteResult execute(Command command) throws IOException, InterruptedException {
         return execute(command, null);

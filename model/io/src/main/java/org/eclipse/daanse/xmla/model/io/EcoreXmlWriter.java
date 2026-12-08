@@ -85,7 +85,7 @@ public final class EcoreXmlWriter {
      * class's own ExtendedMetaData name.
      */
     private record Plan(Slot[] attributes, Slot[] simple, Slot[] elements, EStructuralFeature nameFrom,
-            String groupElementName, String extendedName) {
+            String groupElementName, String extendedName, String elementNamespace) {
     }
 
     private static final Slot[] NO_SLOTS = {};
@@ -139,7 +139,8 @@ public final class EcoreXmlWriter {
         return new Plan(attributes.toArray(NO_SLOTS), simple.toArray(NO_SLOTS), elements.toArray(NO_SLOTS),
                 from == null ? null : eClass.getEStructuralFeature(from),
                 daanse == null ? null : daanse.getDetails().get("groupElementName"),
-                ExtendedMetaData.INSTANCE.getName(eClass));
+                ExtendedMetaData.INSTANCE.getName(eClass),
+                daanse == null ? null : daanse.getDetails().get("elementNamespace"));
     }
 
     private static boolean isSet(EObject object, Slot slot) {
@@ -285,6 +286,11 @@ public final class EcoreXmlWriter {
         if (slot.reference() && value instanceof EObject nested) {
             Plan nestedPlan = planOf(nested);
             String childName = elementNameOf(slot.feature(), nested, nestedPlan, name);
+            if (elementNamespace == null && nestedPlan.elementNamespace() != null) {
+                // A class that keeps its own namespace wherever it stands: an msxmla:NormTupleSet in the set group
+                // of a dataset axis.
+                elementNamespace = nestedPlan.elementNamespace();
+            }
             if (elementNamespace == null) {
                 write(out, nested, nestedPlan, childName);
             } else {
