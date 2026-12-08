@@ -104,6 +104,21 @@ public class XmlaRefusedException extends RuntimeException {
                 "XML for Analysis parser: The session ID '" + sessionId + "' is not valid or has timed out.");
     }
 
+    /** The number Analysis Services refuses a property value it does not know with. */
+    private static final long PROPERTY_VALUE_NOT_VALID = 0xC10C0023L;
+
+    /**
+     * The refusal of a value a property does not take, in the number and words Analysis Services uses for an unknown
+     * {@code Content}.
+     *
+     * @param property the property's name as the request spells it
+     * @param value    the value the request gave
+     */
+    public static XmlaRefusedException invalidPropertyValue(String property, String value) {
+        return new XmlaRefusedException(Side.CLIENT, PROPERTY_VALUE_NOT_VALID, "XML for Analysis parser: The '" + value
+                + "' value of the '" + property + "' XML for Analysis property is not valid.");
+    }
+
     /** A {@code BeginSession} this server will not answer with a session. */
     public static XmlaRefusedException sessionNotOpened() {
         return new XmlaRefusedException(Side.SERVER, "XML for Analysis parser: The server declined to open a session.");

@@ -92,6 +92,7 @@
     </eAnnotations>
     <eAnnotations source="https://www.daanse.org/spec/xmla/1.0">
       <details key="groupElementName" value="NormTupleSet"/>
+      <details key="elementNamespace" value="http://schemas.microsoft.com/analysisservices/2003/xmla"/>
     </eAnnotations>
     <eAnnotations source="http:///org/eclipse/emf/ecore/util/ExtendedMetaData">
       <details key="name" value="NormTupleSet"/>
