@@ -83,20 +83,27 @@ public final class EmfXmlaClient {
     private final Duration timeout;
     private final List<EObject> requestHeaders;
     private final String userAgent;
+    /** HTTP headers of the caller's own, sent with every request, in their order. */
+    private final java.util.Map<String, String> httpHeaders;
+
+    /** The HTTP headers this client writes itself, which {@link #withHttpHeader} does not take. */
+    private static final java.util.Set<String> OWN_HEADERS = java.util.Set.of("authorization", "content-type",
+            "soapaction", "user-agent");
 
     private EmfXmlaClient(URI endpoint, HttpClient http, String authorization, Duration timeout,
             List<EObject> requestHeaders) {
-        this(endpoint, http, authorization, timeout, requestHeaders, USER_AGENT);
+        this(endpoint, http, authorization, timeout, requestHeaders, USER_AGENT, java.util.Map.of());
     }
 
     private EmfXmlaClient(URI endpoint, HttpClient http, String authorization, Duration timeout,
-            List<EObject> requestHeaders, String userAgent) {
+            List<EObject> requestHeaders, String userAgent, java.util.Map<String, String> httpHeaders) {
         this.endpoint = endpoint;
         this.http = http;
         this.authorization = authorization;
         this.timeout = timeout;
         this.requestHeaders = requestHeaders;
         this.userAgent = userAgent;
+        this.httpHeaders = httpHeaders;
     }
 
     /**
@@ -106,7 +113,7 @@ public final class EmfXmlaClient {
      * and what a {@code DiscoverService} sees, and some deployments route on it.
      */
     public EmfXmlaClient identifyingAs(String otherUserAgent) {
-        return new EmfXmlaClient(endpoint, http, authorization, timeout, requestHeaders, otherUserAgent);
+        return new EmfXmlaClient(endpoint, http, authorization, timeout, requestHeaders, otherUserAgent, httpHeaders);
     }
 
     /** A client that sends no credentials. */
@@ -130,9 +137,37 @@ public final class EmfXmlaClient {
                 List.of());
     }
 
+    /**
+     * A client that sends a bearer token, as an OAuth 2 or OpenID Connect provider issues it, in the
+     * {@code Authorization} header of every request.
+     */
+    public static EmfXmlaClient bearer(URI endpoint, String token) {
+        return new EmfXmlaClient(endpoint, HttpClient.newHttpClient(), "Bearer " + token, Duration.ofMinutes(2),
+                List.of());
+    }
+
+    /**
+     * The same client sending one more HTTP header with every request, as a gateway or proxy in front of a server
+     * may ask for; a header of the same name set before is replaced.
+     *
+     * @throws IllegalArgumentException for a header this client writes itself: {@code Authorization} (see
+     *                                  {@link #basic} and {@link #bearer}), {@code Content-Type},
+     *                                  {@code SOAPAction} and {@code User-Agent} (see {@link #identifyingAs})
+     */
+    public EmfXmlaClient withHttpHeader(String name, String value) {
+        if (OWN_HEADERS.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+            throw new IllegalArgumentException("the client writes " + name + " itself");
+        }
+        java.util.Map<String, String> headers = new java.util.LinkedHashMap<>(httpHeaders);
+        headers.keySet().removeIf(existing -> existing.equalsIgnoreCase(name));
+        headers.put(name, value);
+        return new EmfXmlaClient(endpoint, http, authorization, timeout, requestHeaders, userAgent,
+                java.util.Collections.unmodifiableMap(headers));
+    }
+
     /** The same client with a different request timeout. */
     public EmfXmlaClient withTimeout(Duration other) {
-        return new EmfXmlaClient(endpoint, http, authorization, other, requestHeaders, userAgent);
+        return new EmfXmlaClient(endpoint, http, authorization, other, requestHeaders, userAgent, httpHeaders);
     }
 
     /**
@@ -163,7 +198,36 @@ public final class EmfXmlaClient {
     }
 
     private EmfXmlaClient withHeader(EObject header) {
-        return new EmfXmlaClient(endpoint, http, authorization, timeout, List.of(header), userAgent);
+        return new EmfXmlaClient(endpoint, http, authorization, timeout, List.of(header), userAgent, httpHeaders);
+    }
+
+    /**
+     * Logs in once: sends {@code request} with this client's credentials and asks the server to open a session. The
+     * client returned sends no credentials and carries that session on every request; the server knows the caller
+     * from the identity it bound to the session when it opened it.
+     *
+     * @throws IOException if the server answered without opening a session
+     */
+    public EmfXmlaClient login(Discover request) throws IOException, InterruptedException {
+        XmlaMessageCodec.Response answer = beginningSession().exchange(request);
+        String session = sessionIdOf(answer)
+                .orElseThrow(() -> new IOException(endpoint + " opened no session, so there is nothing to log in to"));
+        return withoutCredentials().inSession(session);
+    }
+
+    /** The session every request of this client carries, or empty if it carries none. */
+    public Optional<String> sessionId() {
+        for (EObject header : requestHeaders) {
+            if (header instanceof SessionHeader session) {
+                return Optional.ofNullable(session.getSessionId());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The same client sending no credentials, as one in a session it logged in to. */
+    public EmfXmlaClient withoutCredentials() {
+        return new EmfXmlaClient(endpoint, http, null, timeout, requestHeaders, userAgent, httpHeaders);
     }
 
     /** The session id the server assigned, or empty if it opened none. */
@@ -197,6 +261,27 @@ public final class EmfXmlaClient {
      */
     public List<EObject> discover(Discover request, EClass rowEClass) throws IOException, InterruptedException {
         return exchange(request, rowEClass).rows();
+    }
+
+    /**
+     * Sends a Discover request for a request type given by name and returns its rows as column names and values: a
+     * rowset a server added after this client was built needs no new client. The restrictions and properties are
+     * those of {@code request} (built with {@link DiscoverRequest}); the request type it holds is not read.
+     */
+    public List<java.util.Map<String, String>> discoverRows(String requestType, Discover request)
+            throws IOException, InterruptedException {
+        ByteArrayOutputStream target = new ByteArrayOutputStream();
+        try {
+            XmlaMessageCodec.writeDiscoverRequest(target, requestHeaders, requestType, request);
+        } catch (XMLStreamException e) {
+            throw new XmlaCodecException("cannot write the Discover request", e);
+        }
+        byte[] bytes = post(target.toByteArray(), XmlaNamespaces.SOAP_ACTION_DISCOVER);
+        try {
+            return XmlaMessageCodec.readDiscoverRows(new ByteArrayInputStream(bytes));
+        } catch (XMLStreamException e) {
+            throw new XmlaCodecException("cannot read the response from " + endpoint, e);
+        }
     }
 
     /**
@@ -270,6 +355,7 @@ public final class EmfXmlaClient {
         if (authorization != null) {
             builder.header("Authorization", authorization);
         }
+        httpHeaders.forEach(builder::header);
         HttpResponse<InputStream> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream in = response.body()) {
             if (response.statusCode() != 200) {
