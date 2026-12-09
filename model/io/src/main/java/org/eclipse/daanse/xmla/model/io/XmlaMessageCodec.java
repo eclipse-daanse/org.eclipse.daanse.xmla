@@ -67,6 +67,74 @@ public final class XmlaMessageCodec {
     }
 
     /**
+     * Writes a Discover request for a request type given by name, which the model need not know; the restrictions and
+     * properties are read off {@code discover}.
+     */
+    public static void writeDiscoverRequest(OutputStream target, List<EObject> headers, String requestType,
+            Discover discover) throws XMLStreamException {
+        XMLStreamWriter out = OUTPUT.createXMLStreamWriter(target, StandardCharsets.UTF_8.name());
+        SoapEnvelopeWriter.write(out, headers, new SoapEnvelopeWriter.BodyWriter() {
+            @Override
+            public void write(XMLStreamWriter body) throws XMLStreamException {
+                DiscoverRequestWriter.write(body, requestType, discover);
+            }
+        });
+    }
+
+    /**
+     * The rows of a Discover response as names and values, for a rowset no row class of this model types: each
+     * {@code <row>} one map, each child its column by local name, its text the value (the text of what it holds, where
+     * it holds elements). A column a row repeats has its values joined by a line feed; a column the row leaves out is
+     * missing, an empty one is the empty string.
+     */
+    public static List<java.util.Map<String, String>> readDiscoverRows(InputStream source) throws XMLStreamException {
+        javax.xml.stream.XMLInputFactory factory = javax.xml.stream.XMLInputFactory.newFactory();
+        factory.setProperty(javax.xml.stream.XMLInputFactory.SUPPORT_DTD, false);
+        factory.setProperty(javax.xml.stream.XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        javax.xml.stream.XMLStreamReader in = factory.createXMLStreamReader(source);
+        List<java.util.Map<String, String>> rows = new java.util.ArrayList<>();
+        try {
+            while (in.hasNext()) {
+                if (in.next() == javax.xml.stream.XMLStreamConstants.START_ELEMENT
+                        && "row".equals(in.getLocalName())) {
+                    rows.add(row(in));
+                }
+            }
+        } finally {
+            in.close();
+        }
+        return rows;
+    }
+
+    private static java.util.Map<String, String> row(javax.xml.stream.XMLStreamReader in) throws XMLStreamException {
+        java.util.Map<String, String> row = new java.util.LinkedHashMap<>();
+        while (in.hasNext()) {
+            int event = in.next();
+            if (event == javax.xml.stream.XMLStreamConstants.END_ELEMENT) {
+                return row;
+            }
+            if (event == javax.xml.stream.XMLStreamConstants.START_ELEMENT) {
+                String column = in.getLocalName();
+                StringBuilder text = new StringBuilder();
+                int depth = 1;
+                while (depth > 0 && in.hasNext()) {
+                    int inner = in.next();
+                    if (inner == javax.xml.stream.XMLStreamConstants.START_ELEMENT) {
+                        depth++;
+                    } else if (inner == javax.xml.stream.XMLStreamConstants.END_ELEMENT) {
+                        depth--;
+                    } else if (inner == javax.xml.stream.XMLStreamConstants.CHARACTERS
+                            || inner == javax.xml.stream.XMLStreamConstants.CDATA) {
+                        text.append(in.getText());
+                    }
+                }
+                row.merge(column, text.toString(), (before, more) -> before + "\n" + more);
+            }
+        }
+        return row;
+    }
+
+    /**
      * Writes an Execute request: the envelope, then the command and its properties.
      */
     public static void writeExecuteRequest(OutputStream target, List<EObject> headers,

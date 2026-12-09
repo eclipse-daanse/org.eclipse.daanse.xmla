@@ -31,6 +31,14 @@ public final class DiscoverRequestWriter {
 
     /** Writes the {@code <Discover>} element and everything below it. */
     public static void write(XMLStreamWriter out, Discover discover) throws XMLStreamException {
+        write(out, discover.getRequestType().getLiteral(), discover);
+    }
+
+    /**
+     * Writes the {@code <Discover>} element with the request type given by name, which the model need not know: a
+     * rowset a server added after this model was built. The request type the {@code discover} holds is not read.
+     */
+    public static void write(XMLStreamWriter out, String requestType, Discover discover) throws XMLStreamException {
         // setDefaultNamespace must precede writeStartElement: the writer resolves the
         // element's prefix when the element is written, not when the declaration
         // follows it.
@@ -39,7 +47,7 @@ public final class DiscoverRequestWriter {
         out.writeDefaultNamespace(XmlaNamespaces.XMLA);
 
         out.writeStartElement(XmlaNamespaces.XMLA, "RequestType");
-        out.writeCharacters(discover.getRequestType().getLiteral());
+        out.writeCharacters(requestType);
         out.writeEndElement();
 
         out.writeStartElement(XmlaNamespaces.XMLA, "Restrictions");
