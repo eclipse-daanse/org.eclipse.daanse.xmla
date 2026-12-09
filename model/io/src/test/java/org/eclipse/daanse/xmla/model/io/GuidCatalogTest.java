@@ -67,6 +67,15 @@ class GuidCatalogTest {
                     + "multidimensional mode.",
             "ADOMD.NET declares this GUID.");
 
+    /**
+     * The {@code guidSource} of a GUID Daanse defines for a rowset of its own. No server or client states it, so
+     * nothing can confirm it; it is right by definition, and only for a rowset whose name no other server uses.
+     */
+    private static final String DAANSE = "DAANSE";
+
+    /** The prefix of the rowsets Daanse defines; no Analysis Services rowset carries it. */
+    private static final String DAANSE_ROWSETS = "DAANSESCHEMA_";
+
     private static Optional<String> detail(EClass eClass, String key) {
         EAnnotation annotation = eClass.getEAnnotation(RowsetCatalog.ANNOTATION);
         return annotation == null ? Optional.empty() : Optional.ofNullable(annotation.getDetails().get(key));
@@ -168,7 +177,8 @@ class GuidCatalogTest {
             List<String> evidence = annotation == null ? List.of()
                     : annotation.getDetails().stream().filter(entry -> "evidence".equals(entry.getKey()))
                             .map(Map.Entry::getValue).toList();
-            boolean attributed = detail(rowset.getValue(), "guidSource").isPresent();
+            boolean attributed = detail(rowset.getValue(), "guidSource").filter(source -> !DAANSE.equals(source))
+                    .isPresent();
             boolean fixed = evidence.size() == 1 && EVIDENCE.contains(evidence.get(0));
             if (attributed ? !fixed : !evidence.isEmpty()) {
                 off.add(rowset.getKey() + " " + evidence);
@@ -176,6 +186,30 @@ class GuidCatalogTest {
         }
 
         assertThat(off).as("a GUID with a guidSource carries exactly one evidence detail, worded as one of "
-                + "the fixed statements, and a rowset without a guidSource carries none").isEmpty();
+                + "the fixed statements, and a rowset without a guidSource or with Daanse's own carries none")
+                .isEmpty();
+    }
+
+    /**
+     * A GUID Daanse defines says so, and only a rowset of Daanse may say so.
+     * <p>
+     * Such a GUID has to be there, or the rowset is unreachable by {@code GetSchemaDataSet(Guid)}; it cannot have
+     * evidence, as no other server lists the rowset. Naming its source keeps it apart from a GUID that only lacks
+     * evidence: on a rowset of Analysis Services the same source would claim a value nobody can check.
+     */
+    @Test
+    void aGuidDaanseDefinesBelongsToARowsetOfDaanse() {
+        List<String> off = new ArrayList<>();
+        for (Map.Entry<String, EClass> rowset : rowsets().entrySet()) {
+            boolean own = rowset.getKey().startsWith(DAANSE_ROWSETS);
+            boolean hasGuid = RowsetCatalog.guidOf(rowset.getValue()).filter(guid -> !guid.isEmpty()).isPresent();
+            boolean saysDaanse = detail(rowset.getValue(), "guidSource").filter(DAANSE::equals).isPresent();
+            if (saysDaanse != (own && hasGuid)) {
+                off.add(rowset.getKey());
+            }
+        }
+
+        assertThat(off).as("a GUID of a DAANSESCHEMA rowset names DAANSE as its source, and no other rowset does")
+                .isEmpty();
     }
 }
