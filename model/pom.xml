@@ -43,6 +43,7 @@
     <module>rowset.mining</module>
     <module>rowset.server</module>
     <module>rowset.tabular</module>
+    <module>rowset.daanse</module>
     <module>xmla</module>
     <module>io</module>
     <module>csdl</module>
