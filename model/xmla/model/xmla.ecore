@@ -424,6 +424,31 @@
     <eLiterals name="DISCOVER_POWERBI_ROLES" value="106" literal="DISCOVER_POWERBI_ROLES"/>
     <eLiterals name="DISCOVER_POWERBI_DATASOURCES" value="107" literal="DISCOVER_POWERBI_DATASOURCES"/>
     <eLiterals name="DISCOVER_M_EXPRESSIONS" value="108" literal="DISCOVER_M_EXPRESSIONS"/>
+    <eLiterals name="DAANSESCHEMA_DESCRIPTIONS" value="109" literal="DAANSESCHEMA_DESCRIPTIONS">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A rowset of Daanse: what is written about a catalog and its elements (rowset-daanse.ecore)."/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="DAANSESCHEMA_TERMS" value="110" literal="DAANSESCHEMA_TERMS">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A rowset of Daanse: what is written about a catalog and its elements (rowset-daanse.ecore)."/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="DAANSESCHEMA_TERM_RELATIONS" value="111" literal="DAANSESCHEMA_TERM_RELATIONS">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A rowset of Daanse: what is written about a catalog and its elements (rowset-daanse.ecore)."/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="DAANSESCHEMA_CONCEPTS" value="112" literal="DAANSESCHEMA_CONCEPTS">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A rowset of Daanse: what is written about a catalog and its elements (rowset-daanse.ecore)."/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="DAANSESCHEMA_GLOSSARIES" value="113" literal="DAANSESCHEMA_GLOSSARIES">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="A rowset of Daanse: the business domains, taxonomies and glossaries of a catalog and the elements that use them (rowset-daanse.ecore)."/>
+      </eAnnotations>
+    </eLiterals>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="FormatEnum">
     <eLiterals name="Tabular" literal="Tabular"/>

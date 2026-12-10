@@ -28,6 +28,7 @@ import org.eclipse.daanse.xmla.model.rowset.relational.RowsetRelationalPackage;
 import org.eclipse.daanse.xmla.model.rowset.multidimensional.RowsetMultidimensionalPackage;
 import org.eclipse.daanse.xmla.model.rowset.mining.RowsetMiningPackage;
 import org.eclipse.daanse.xmla.model.rowset.server.RowsetServerPackage;
+import org.eclipse.daanse.xmla.model.rowset.daanse.RowsetDaansePackage;
 import org.eclipse.emf.ecore.EAnnotation;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EClassifier;
@@ -60,7 +61,8 @@ public final class RowsetCatalog {
      * what may restrict them; the annotation tells those apart, not the package.
      */
     private static final List<EPackage> MODELS = List.of(RowsetCorePackage.eINSTANCE, RowsetRelationalPackage.eINSTANCE,
-            RowsetMultidimensionalPackage.eINSTANCE, RowsetMiningPackage.eINSTANCE, RowsetServerPackage.eINSTANCE);
+            RowsetMultidimensionalPackage.eINSTANCE, RowsetMiningPackage.eINSTANCE, RowsetServerPackage.eINSTANCE,
+            RowsetDaansePackage.eINSTANCE);
 
     private static volatile Map<String, EClass> BY_REQUEST_TYPE = null;
 
