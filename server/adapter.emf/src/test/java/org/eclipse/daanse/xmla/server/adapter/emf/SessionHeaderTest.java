@@ -107,17 +107,15 @@ class SessionHeaderTest {
     void aSessionIdTheServerDoesNotHonourIsAFault() {
         String answer = send(session("11111111-2222-3333-4444-555555555555"), DISCOVER);
 
-        assertThat(answer).contains("soap:Client");
-        assertThat(answer).contains("is not valid or has timed out");
-        // The specification names no error code for this fault, so none is invented.
-        assertThat(answer).doesNotContain("ErrorCode");
+        assertThat(answer).contains("XMLAnalysisError.0xc10c000a");
+        assertThat(answer).contains("session ID cannot be found");
     }
 
     @Test
     void endingASessionTheServerDoesNotHonourIsTheSameFault() {
         String answer = send(endSession("11111111-2222-3333-4444-555555555555"), DISCOVER);
 
-        assertThat(answer).contains("is not valid or has timed out");
+        assertThat(answer).contains("session ID cannot be found");
     }
 
     @Test
@@ -147,7 +145,7 @@ class SessionHeaderTest {
     void aStaleSessionBesideBeginSessionIsStillAFault() {
         String answer = send(BEGIN + session("11111111-2222-3333-4444-555555555555"), DISCOVER);
 
-        assertThat(answer).contains("is not valid or has timed out");
+        assertThat(answer).contains("session ID cannot be found");
     }
 
     @Test
@@ -156,7 +154,7 @@ class SessionHeaderTest {
 
         assertThat(send(endSession(opened), DISCOVER)).doesNotContain("Fault");
         assertThat(sessions.ended).containsExactly(opened);
-        assertThat(send(session(opened), DISCOVER)).contains("is not valid or has timed out");
+        assertThat(send(session(opened), DISCOVER)).contains("session ID cannot be found");
     }
 
     @Test

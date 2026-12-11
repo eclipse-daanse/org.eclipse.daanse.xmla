@@ -123,8 +123,8 @@ class FaultShapeTest {
 
         // Present, and a decimal unsigned 32-bit number - the client parses it as one; the fault code names the same
         // number in hexadecimal, as Analysis Services writes it.
-        assertThat(errorOf(answer).getAttribute("ErrorCode")).isEqualTo("3238789172");
-        assertThat(faultCodeOf(answer)).isEqualTo("XMLAnalysisError.0xc10c0034");
+        assertThat(errorOf(answer).getAttribute("ErrorCode")).isEqualTo("3238789153");
+        assertThat(faultCodeOf(answer)).isEqualTo("XMLAnalysisError.0xc10f0014");
     }
 
     /**

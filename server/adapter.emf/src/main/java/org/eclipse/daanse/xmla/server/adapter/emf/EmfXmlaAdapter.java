@@ -85,9 +85,6 @@ public class EmfXmlaAdapter {
     /** The ext namespace, where Authenticate lives. */
     private static final String EXT = "http://schemas.microsoft.com/analysisservices/2003/ext";
 
-    /** What Analysis Services returns for a request type it does not recognise. */
-    private static final Long ERROR_UNKNOWN_REQUEST_TYPE = 3238789172L;
-
     /**
      * {@code XMLAnalysisError.0xC10E0002}: the authentication method is not
      * supported - no {@link InbandAuthenticator} is registered, or the handshake
@@ -272,7 +269,10 @@ public class EmfXmlaAdapter {
         try {
             discover = DiscoverRequestReader.read(envelope.cursor());
         } catch (UnknownRequestTypeException unknown) {
-            writeFault(target, SoapFaultWriter.Kind.CLIENT, unknown.getMessage(), ERROR_UNKNOWN_REQUEST_TYPE);
+            writeRefusal(target, unknown.line() < 1 || unknown.column() < 1
+                    ? org.eclipse.daanse.xmla.api.XmlaRefusedException.unknownRequestType(unknown.requestType())
+                    : org.eclipse.daanse.xmla.api.XmlaRefusedException.unknownRequestType(unknown.requestType(),
+                            unknown.line(), unknown.column()));
             return false;
         }
 
@@ -282,6 +282,7 @@ public class EmfXmlaAdapter {
         }
         try {
             checkContent(discover.getProperties());
+            checkFormat(discover.getProperties());
         } catch (org.eclipse.daanse.xmla.api.XmlaRefusedException refused) {
             writeRefusal(target, refused);
             return false;
@@ -291,7 +292,7 @@ public class EmfXmlaAdapter {
         // restriction omitted means the request fails.
         Optional<RestrictionsGuard.Refusal> refusal = RestrictionsGuard.validate(discover);
         if (refusal.isPresent()) {
-            writeFault(target, refusal.get().kind(), refusal.get().message(), null);
+            writeFault(target, refusal.get().kind(), refusal.get().message(), refusal.get().errorCode());
             return false;
         }
         Optional<EClass> rowEClass = RowsetCatalog.forRequestType(requestType);
@@ -300,8 +301,8 @@ public class EmfXmlaAdapter {
             // cannot
             // happen while they agree; the alternative is writing rows against a null
             // EClass.
-            writeFault(target, SoapFaultWriter.Kind.CLIENT, "the request type " + requestType + " is not supported",
-                    ERROR_UNKNOWN_REQUEST_TYPE);
+            writeRefusal(target,
+                    org.eclipse.daanse.xmla.api.XmlaRefusedException.unknownRequestType(requestType));
             return false;
         }
 
@@ -354,6 +355,24 @@ public class EmfXmlaAdapter {
         }
     }
 
+    /**
+     * The values of Format, [MS-SSAS] 3.1.4.2.2.1.2.1. Taken in any case here: Analysis Services refuses a value it
+     * does not know, and nothing showed how it takes another case of a known one.
+     */
+    private static final java.util.Set<String> FORMAT_VALUES = java.util.Set.of("tabular", "multidimensional",
+            "native");
+
+    /** Refuses a Format the property does not take, before any connector sees the request. */
+    static void checkFormat(org.eclipse.daanse.xmla.model.xmla.Properties properties) {
+        if (properties == null || properties.getPropertyList() == null) {
+            return;
+        }
+        String format = properties.getPropertyList().getFormat();
+        if (format != null && !FORMAT_VALUES.contains(format.toLowerCase(java.util.Locale.ROOT))) {
+            throw org.eclipse.daanse.xmla.api.XmlaRefusedException.invalidPropertyValue("Format", format);
+        }
+    }
+
     /** The value of AuthenticationMode when the transport demands a login. */
     private static final String AUTHENTICATED = "Authenticated";
 
@@ -399,6 +418,7 @@ public class EmfXmlaAdapter {
         }
         try {
             checkContent(execute.getProperties());
+            checkFormat(execute.getProperties());
         } catch (org.eclipse.daanse.xmla.api.XmlaRefusedException refused) {
             writeRefusal(target, refused);
             return false;

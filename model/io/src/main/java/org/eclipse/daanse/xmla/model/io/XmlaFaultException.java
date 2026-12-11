@@ -33,10 +33,35 @@ public class XmlaFaultException extends XmlaCodecException {
     private static final long serialVersionUID = 1L;
 
     private final transient List<String> details;
+    private final String faultCode;
+    private final transient List<Long> errorCodes;
 
     public XmlaFaultException(String message, List<String> details) {
+        this(message, details, null, List.of());
+    }
+
+    /**
+     * @param faultCode  the fault's {@code faultcode}, or {@code null} when it carried none
+     * @param errorCodes the {@code ErrorCode} of each error of the fault's details, in document order
+     */
+    public XmlaFaultException(String message, List<String> details, String faultCode, List<Long> errorCodes) {
         super(message);
         this.details = List.copyOf(details);
+        this.faultCode = faultCode;
+        this.errorCodes = List.copyOf(errorCodes);
+    }
+
+    /** The fault's {@code faultcode}, such as {@code XMLAnalysisError.0xc10c000a}, if it carried one. */
+    public java.util.Optional<String> faultCode() {
+        return java.util.Optional.ofNullable(faultCode);
+    }
+
+    /**
+     * The number of each error the fault's details name, in document order: the number a client tells one refusal
+     * from another by. An error whose number is not one is left out.
+     */
+    public List<Long> errorCodes() {
+        return errorCodes;
     }
 
     /**
