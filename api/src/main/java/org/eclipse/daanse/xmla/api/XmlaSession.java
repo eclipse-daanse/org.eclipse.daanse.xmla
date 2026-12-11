@@ -39,6 +39,8 @@ public final class XmlaSession {
     private volatile Instant lastCommandEndedAt;
     private volatile String lastCommand;
     private volatile AuthenticatedIdentity identity;
+    private final java.util.ArrayDeque<XmlaSessionRequest> requests = new java.util.ArrayDeque<>();
+    private long served;
 
     XmlaSession(String id, Instant startedAt) {
         this.id = id;
@@ -121,6 +123,26 @@ public final class XmlaSession {
         Instant now = Instant.now();
         lastCommandEndedAt = now;
         lastUsedAt = now;
+    }
+
+    /** How many requests a session keeps; the oldest goes when one more comes. */
+    public static final int KEPT_REQUESTS = 256;
+
+    /** A request this session served, kept at the next place. */
+    public void served(XmlaSessionRequest request) {
+        synchronized (requests) {
+            requests.addLast(request.numbered(++served));
+            while (requests.size() > KEPT_REQUESTS) {
+                requests.removeFirst();
+            }
+        }
+    }
+
+    /** The latest requests this session served, the oldest first: at most {@link #KEPT_REQUESTS}. */
+    public java.util.List<XmlaSessionRequest> requests() {
+        synchronized (requests) {
+            return java.util.List.copyOf(requests);
+        }
     }
 
     /**

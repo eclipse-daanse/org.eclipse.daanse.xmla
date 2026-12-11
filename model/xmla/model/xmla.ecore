@@ -449,6 +449,11 @@
         <details key="documentation" value="A rowset of Daanse: the business domains, taxonomies and glossaries of a catalog and the elements that use them (rowset-daanse.ecore)."/>
       </eAnnotations>
     </eLiterals>
+    <eLiterals name="DAANSESCHEMA_SESSION_REQUESTS" value="114" literal="DAANSESCHEMA_SESSION_REQUESTS">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="This server's own rowset of the latest requests of a session and how each was answered; not specified by [MS-SSAS] or XMLA."/>
+      </eAnnotations>
+    </eLiterals>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="FormatEnum">
     <eLiterals name="Tabular" literal="Tabular"/>
