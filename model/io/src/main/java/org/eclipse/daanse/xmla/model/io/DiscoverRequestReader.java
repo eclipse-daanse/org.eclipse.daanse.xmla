@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.xmla.model.io;
 
+import javax.xml.stream.Location;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -58,7 +59,10 @@ public final class DiscoverRequestReader {
             }
             switch (in.getLocalName()) {
             case "RequestType" -> {
-                discover.setRequestType(requestType(in.getElementText().trim()));
+                String text = in.getElementText().trim();
+                Location end = endOf(in);
+                discover.setRequestType(requestType(text, end == null ? -1 : end.getLineNumber(),
+                        end == null || end.getColumnNumber() < 2 ? -1 : end.getColumnNumber() - 1));
                 typed = true;
             }
             case "RestrictionList" -> readRestrictions(in, restrictions);
@@ -80,13 +84,29 @@ public final class DiscoverRequestReader {
         return discover;
     }
 
-    private static RequestTypeEnum requestType(String text) {
+    /**
+     * Where the event the reader stands on ends: the reader's own end where it tells one (Woodstox, which this
+     * module reads with), else where the event begins. Analysis Services names the column of an element's last
+     * character, one before the end.
+     */
+    private static Location endOf(XMLStreamReader in) {
+        if (in instanceof org.codehaus.stax2.XMLStreamReader2 told) {
+            try {
+                return told.getLocationInfo().getEndLocation();
+            } catch (XMLStreamException unknown) {
+                return null;
+            }
+        }
+        return in.getLocation();
+    }
+
+    private static RequestTypeEnum requestType(String text, int line, int column) {
         if (text.isEmpty()) {
             throw new XmlaCodecException("the Discover request carries an empty <RequestType>");
         }
         RequestTypeEnum known = RequestTypeEnum.get(text);
         if (known == null) {
-            throw new UnknownRequestTypeException(text);
+            throw new UnknownRequestTypeException(text, line, column);
         }
         return known;
     }

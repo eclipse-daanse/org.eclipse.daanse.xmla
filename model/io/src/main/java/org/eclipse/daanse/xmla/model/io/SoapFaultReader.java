@@ -42,27 +42,34 @@ public final class SoapFaultReader {
      * order.
      */
     public static void failIfFault(byte[] response) {
-        List<String> details;
+        Fault fault;
         try {
-            details = faultDetails(response);
+            fault = faultOf(response);
         } catch (XMLStreamException unreadable) {
             // Whether these bytes are a fault is all this reader decides; a message it
             // cannot parse is the codec's complaint to make when it reads the response.
             return;
         }
-        if (details == null) {
+        if (fault == null) {
             return;
         }
+        List<String> details = fault.details();
         throw new XmlaFaultException(details.isEmpty() ? "the server answered a SOAP fault"
-                : "the server answered a SOAP fault: " + String.join(" / ", details), details);
+                : "the server answered a SOAP fault: " + String.join(" / ", details), details, fault.code(),
+                fault.errorCodes());
     }
 
-    /** The fault's details, or {@code null} when the response carries no fault. */
-    private static List<String> faultDetails(byte[] response) throws XMLStreamException {
+    private record Fault(String code, List<String> details, List<Long> errorCodes) {
+    }
+
+    /** The fault, or {@code null} when the response carries none. */
+    private static Fault faultOf(byte[] response) throws XMLStreamException {
         XMLStreamReader in = HardenedXml.input().createXMLStreamReader(new ByteArrayInputStream(response));
         try {
             boolean fault = false;
+            String code = null;
             List<String> details = new ArrayList<>(2);
+            List<Long> errorCodes = new ArrayList<>(2);
             while (in.hasNext()) {
                 if (in.next() != XMLStreamConstants.START_ELEMENT) {
                     continue;
@@ -70,21 +77,37 @@ public final class SoapFaultReader {
                 String name = in.getLocalName();
                 if ("Fault".equals(name)) {
                     fault = true;
+                } else if (fault && "faultcode".equals(name)) {
+                    String text = in.getElementText().strip();
+                    code = text.isEmpty() ? null : text;
                 } else if (fault && "faultstring".equals(name)) {
                     String text = in.getElementText().strip();
                     if (!text.isEmpty()) {
                         details.add(text);
                     }
                 } else if (fault) {
+                    number(in.getAttributeValue(null, "ErrorCode")).ifPresent(errorCodes::add);
                     String description = in.getAttributeValue(null, "Description");
                     if (description != null && !description.isEmpty()) {
                         details.add(description);
                     }
                 }
             }
-            return fault ? details : null;
+            return fault ? new Fault(code, details, errorCodes) : null;
         } finally {
             in.close();
+        }
+    }
+
+    /** An {@code ErrorCode}, written as the unsigned decimal number Analysis Services writes. */
+    private static java.util.Optional<Long> number(String text) {
+        if (text == null || text.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        try {
+            return java.util.Optional.of(Long.parseLong(text.strip()));
+        } catch (NumberFormatException notANumber) {
+            return java.util.Optional.empty();
         }
     }
 }

@@ -47,9 +47,17 @@ import org.eclipse.emf.ecore.util.ExtendedMetaData;
  */
 public final class RestrictionsGuard {
 
-    /** One refusal: which SOAP fault kind, and the server's words for it. */
-    public record Refusal(SoapFaultWriter.Kind kind, String message) {
+    /**
+     * One refusal: which SOAP fault kind, the number Analysis Services gives it where one was observed, and the
+     * server's words for it.
+     *
+     * @param errorCode the unsigned 32-bit number, or {@code null} where none was observed
+     */
+    public record Refusal(SoapFaultWriter.Kind kind, Long errorCode, String message) {
     }
+
+    /** The number Analysis Services refuses a restriction it does not know with. */
+    private static final long RESTRICTION_NOT_RECOGNIZED = 0xC10C000EL;
 
     private RestrictionsGuard() {
         // static access only
@@ -68,11 +76,12 @@ public final class RestrictionsGuard {
                 EStructuralFeature feature = known.get(entry.getName());
                 if (feature == null) {
                     return Optional
-                            .of(new Refusal(SoapFaultWriter.Kind.CLIENT, "XML for Analysis parser: The restriction, "
-                                    + entry.getName() + ", is not recognized by the server."));
+                            .of(new Refusal(SoapFaultWriter.Kind.CLIENT, RESTRICTION_NOT_RECOGNIZED,
+                                    "XML for Analysis parser: The restriction, " + entry.getName()
+                                            + ", is not recognized by the server."));
                 }
                 if (!parses(feature, entry.getValue())) {
-                    return Optional.of(new Refusal(SoapFaultWriter.Kind.SERVER,
+                    return Optional.of(new Refusal(SoapFaultWriter.Kind.SERVER, null,
                             "The following system error occurred:  Type mismatch. "));
                 }
             }
@@ -80,8 +89,8 @@ public final class RestrictionsGuard {
 
         for (String required : RowsetCatalog.requiredRestrictionsOf(requestType)) {
             if (!has(discover, required)) {
-                return Optional.of(new Refusal(SoapFaultWriter.Kind.CLIENT, "XML for Analysis parser: The " + required
-                        + " restriction is required but is missing from the request."));
+                return Optional.of(new Refusal(SoapFaultWriter.Kind.CLIENT, null, "XML for Analysis parser: The "
+                        + required + " restriction is required but is missing from the request."));
             }
         }
         return Optional.empty();

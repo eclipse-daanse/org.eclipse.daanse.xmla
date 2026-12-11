@@ -327,7 +327,7 @@ class AuthenticationVariantsTest {
 
         HttpResponse<String> answer = post(endpoint, DISCOVER, null, "11111111-2222-3333-4444-555555555555");
 
-        assertThat(answer.body()).contains("is not valid or has timed out");
+        assertThat(answer.body()).contains("session ID cannot be found");
     }
 
     @Test
